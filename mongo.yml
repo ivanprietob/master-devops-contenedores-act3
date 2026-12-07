@@ -1,13 +1,35 @@
 ---
-apiVersion: storage.k8s.io/v1
-kind: StorageClass
+apiVersion: v1
+kind: PersistentVolume
 metadata:
-  name: ebs-gp3
-provisioner: ebs.csi.aws.com
-parameters:
-  type: gp3
-volumeBindingMode: WaitForFirstConsumer
-reclaimPolicy: Delete
+  name: mongo-efs-pv
+spec:
+  capacity:
+    storage: 1Gi
+  volumeMode: Filesystem
+  accessModes:
+  - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  storageClassName: ""
+  mountOptions:
+  - tls
+  csi:
+    driver: efs.csi.aws.com
+    volumeHandle: fs-096a0f219b7a3b40e::fsap-0fcccf9078b405cfc
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mongo-efs-pvc
+spec:
+  storageClassName: ""
+  volumeName: mongo-efs-pv
+  accessModes:
+  - ReadWriteMany
+  resources:
+    requests:
+      storage: 1Gi
 
 ---
 apiVersion: v1
@@ -54,12 +76,7 @@ spec:
           limits:
             memory: "512Mi"
             cpu: "500m"
-  volumeClaimTemplates:
-  - metadata:
-      name: mongo-data
-    spec:
-      storageClassName: ebs-gp3
-      accessModes: ["ReadWriteOnce"]
-      resources:
-        requests:
-          storage: 1Gi
+      volumes:
+      - name: mongo-data
+        persistentVolumeClaim:
+          claimName: mongo-efs-pvc
